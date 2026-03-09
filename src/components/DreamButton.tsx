@@ -7,70 +7,119 @@ interface DreamButtonProps {
   disabled: boolean;
 }
 
+// Simple 2D noise using layered sine waves (no dependencies)
+function noise2d(x: number, y: number): number {
+  return (
+    Math.sin(x * 1.2 + y * 0.9) * 0.5 +
+    Math.sin(x * 0.7 - y * 1.3) * 0.3 +
+    Math.sin(x * 2.1 + y * 1.7) * 0.15 +
+    Math.cos(x * 0.5 + y * 2.3) * 0.25 +
+    Math.sin(x * 3.1 - y * 0.4) * 0.1
+  );
+}
+
 export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
-  const buttonRef = useRef<HTMLButtonElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const frameRef = useRef<number>(0);
 
   useEffect(() => {
-    let frame = 0;
-    let angle = 0;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
 
-    const animate = () => {
-      angle += 0.8;
-      if (buttonRef.current) {
-        buttonRef.current.style.setProperty("--border-angle", `${angle}deg`);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const size = 240;
+    canvas.width = size * dpr;
+    canvas.height = size * dpr;
+    canvas.style.width = `${size}px`;
+    canvas.style.height = `${size}px`;
+
+    const cx = (size * dpr) / 2;
+    const cy = (size * dpr) / 2;
+    const baseRadius = 78 * dpr;
+    const points = 120;
+
+    const animate = (time: number) => {
+      const t = time * 0.0006;
+      ctx.clearRect(0, 0, size * dpr, size * dpr);
+
+      // Draw 3 blob layers: outer diffuse, mid glow, inner sharp
+      const layers = [
+        { warp: 18 * dpr, blur: 8, alpha: 0.12, radiusOffset: 14 * dpr, color: [139, 92, 246] },
+        { warp: 14 * dpr, blur: 4, alpha: 0.25, radiusOffset: 6 * dpr, color: [139, 92, 246] },
+        { warp: 10 * dpr, blur: 1.5, alpha: 0.55, radiusOffset: 2 * dpr, color: [196, 181, 253] },
+      ];
+
+      for (const layer of layers) {
+        ctx.save();
+        ctx.filter = `blur(${layer.blur}px)`;
+
+        const r = baseRadius + layer.radiusOffset;
+        // Build the warped blob path
+        ctx.beginPath();
+        for (let i = 0; i <= points; i++) {
+          const angle = (i / points) * Math.PI * 2;
+          const nx = Math.cos(angle) * 2.0 + t;
+          const ny = Math.sin(angle) * 2.0 + t * 0.7;
+          const warpAmount = noise2d(nx, ny) * layer.warp;
+          const px = cx + Math.cos(angle) * (r + warpAmount);
+          const py = cy + Math.sin(angle) * (r + warpAmount);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+
+        // Cut out the inside to make it a ring
+        ctx.beginPath();
+        for (let i = 0; i <= points; i++) {
+          const angle = (i / points) * Math.PI * 2;
+          const nx = Math.cos(angle) * 2.0 + t;
+          const ny = Math.sin(angle) * 2.0 + t * 0.7;
+          const warpAmount = noise2d(nx, ny) * layer.warp;
+          const outerR = r + warpAmount;
+          const px = cx + Math.cos(angle) * outerR;
+          const py = cy + Math.sin(angle) * outerR;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        // Inner circle (counter-clockwise for cutout)
+        for (let i = points; i >= 0; i--) {
+          const angle = (i / points) * Math.PI * 2;
+          const nx = Math.cos(angle) * 2.0 + t;
+          const ny = Math.sin(angle) * 2.0 + t * 0.7;
+          const warpAmount = noise2d(nx, ny) * layer.warp * 0.5;
+          const innerR = baseRadius - 2 * dpr + warpAmount;
+          const px = cx + Math.cos(angle) * innerR;
+          const py = cy + Math.sin(angle) * innerR;
+          ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+
+        const [cr, cg, cb] = layer.color;
+        ctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${layer.alpha})`;
+        ctx.fill();
+        ctx.restore();
       }
-      frame = requestAnimationFrame(animate);
+
+      frameRef.current = requestAnimationFrame(animate);
     };
 
-    frame = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(frame);
+    frameRef.current = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(frameRef.current);
   }, []);
 
   return (
     <button
-      ref={buttonRef}
       onClick={onClick}
       disabled={disabled}
       className="group relative inline-flex items-center justify-center"
       aria-label="Begin dreaming"
     >
-      {/* Outer glow ring */}
-      <span className="absolute inset-0 rounded-full bg-accent/20 blur-xl scale-110 group-hover:bg-accent/30 transition-all duration-700 group-disabled:opacity-0" />
-
-      {/* Animated living border — inner ring */}
-      <span
-        className="absolute inset-[-6px] rounded-full group-disabled:opacity-0"
-        style={{
-          background: "conic-gradient(from var(--border-angle, 0deg), transparent 0%, #C4B5FD 10%, #8B5CF6 20%, transparent 40%, transparent 60%, #7C3AED 75%, #C4B5FD 85%, transparent 100%)",
-          mask: "radial-gradient(farthest-side, transparent calc(100% - 6px), #fff calc(100% - 5px))",
-          WebkitMask: "radial-gradient(farthest-side, transparent calc(100% - 6px), #fff calc(100% - 5px))",
-          opacity: 0.7,
-          filter: "blur(1px)",
-        }}
-      />
-
-      {/* Middle glow layer */}
-      <span
-        className="absolute inset-[-14px] rounded-full group-disabled:opacity-0"
-        style={{
-          background: "conic-gradient(from var(--border-angle, 0deg), transparent 0%, #8B5CF6 12%, #7C3AED 22%, transparent 38%, transparent 55%, #C4B5FD 68%, #8B5CF6 80%, transparent 95%)",
-          mask: "radial-gradient(farthest-side, transparent calc(100% - 10px), #fff calc(100% - 7px), #fff calc(100% - 4px), transparent calc(100% - 1px))",
-          WebkitMask: "radial-gradient(farthest-side, transparent calc(100% - 10px), #fff calc(100% - 7px), #fff calc(100% - 4px), transparent calc(100% - 1px))",
-          opacity: 0.35,
-          filter: "blur(3px)",
-        }}
-      />
-
-      {/* Outer aurora layer */}
-      <span
-        className="absolute inset-[-22px] rounded-full group-disabled:opacity-0"
-        style={{
-          background: "conic-gradient(from var(--border-angle, 0deg), transparent 0%, #8B5CF6 15%, transparent 35%, transparent 50%, #C4B5FD 65%, #7C3AED 78%, transparent 95%)",
-          mask: "radial-gradient(farthest-side, transparent calc(100% - 14px), #fff calc(100% - 10px), #fff calc(100% - 5px), transparent calc(100% - 1px))",
-          WebkitMask: "radial-gradient(farthest-side, transparent calc(100% - 14px), #fff calc(100% - 10px), #fff calc(100% - 5px), transparent calc(100% - 1px))",
-          opacity: 0.18,
-          filter: "blur(6px)",
-        }}
+      {/* Canvas blob border */}
+      <canvas
+        ref={canvasRef}
+        className="absolute inset-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none group-disabled:opacity-0 transition-opacity duration-500"
       />
 
       {/* Button body */}
