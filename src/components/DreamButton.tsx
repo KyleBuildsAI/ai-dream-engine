@@ -7,14 +7,6 @@ interface DreamButtonProps {
   disabled: boolean;
 }
 
-function blobNoise(angle: number, t: number): number {
-  return (
-    Math.sin(angle * 2 + t * 0.7) * 0.45 +
-    Math.sin(angle * 3 - t * 0.5 + 1.3) * 0.3 +
-    Math.sin(angle * 1 + t * 1.1 + 0.7) * 0.25
-  );
-}
-
 export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<number>(0);
@@ -26,7 +18,7 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
     if (!ctx) return;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const size = 300;
+    const size = 280;
     canvas.width = size * dpr;
     canvas.height = size * dpr;
     canvas.style.width = `${size}px`;
@@ -43,7 +35,7 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
 
       // Slow pulsing glow halo
       const pulse = 0.35 + Math.sin(t * 0.4) * 0.1;
-      const glowR = buttonRadius + 45 * dpr;
+      const glowR = buttonRadius + 40 * dpr;
       const gradient = ctx.createRadialGradient(cx, cy, buttonRadius, cx, cy, glowR);
       gradient.addColorStop(0, `rgba(124, 58, 237, ${pulse})`);
       gradient.addColorStop(1, "rgba(124, 58, 237, 0)");
@@ -52,42 +44,26 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
       ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Outer orbiting ring — one continuous warped circle that slowly rotates
+      // One unified blob — base warp + slow orbiting wave layered together
       const spin = t * 0.12;
-      const ringRadius = buttonRadius + 28 * dpr;
-      const ringWidth = 10 * dpr;
-
-      // Outer edge
       ctx.beginPath();
       for (let i = 0; i <= points; i++) {
         const angle = (i / points) * Math.PI * 2;
-        const wave = Math.sin(angle * 3 + spin * 3) * 8 * dpr +
-                     Math.sin(angle * 2 - spin * 2) * 5 * dpr;
-        const r = ringRadius + wave + ringWidth * 0.5;
-        ctx.lineTo(cx + Math.cos(angle + spin) * r, cy + Math.sin(angle + spin) * r);
-      }
-      ctx.closePath();
 
-      // Inner edge (reverse winding)
-      ctx.moveTo(cx + Math.cos(spin) * (ringRadius - ringWidth * 0.5), cy + Math.sin(spin) * (ringRadius - ringWidth * 0.5));
-      for (let i = points; i >= 0; i--) {
-        const angle = (i / points) * Math.PI * 2;
-        const wave = Math.sin(angle * 3 + spin * 3) * 8 * dpr +
-                     Math.sin(angle * 2 - spin * 2) * 5 * dpr;
-        const r = ringRadius + wave - ringWidth * 0.5;
-        ctx.lineTo(cx + Math.cos(angle + spin) * r, cy + Math.sin(angle + spin) * r);
-      }
-      ctx.closePath();
+        // Base organic warp (the original blob breathing)
+        const baseWarp = (
+          Math.sin(angle * 2 + t * 0.7) * 0.45 +
+          Math.sin(angle * 3 - t * 0.5 + 1.3) * 0.3 +
+          Math.sin(angle * 1 + t * 1.1 + 0.7) * 0.25
+        ) * 12 * dpr;
 
-      ctx.fillStyle = "#7C3AED";
-      ctx.fill("evenodd");
+        // Slow orbiting bulge that rotates around
+        const orbitWarp = (
+          Math.sin(angle * 2 + spin * 2.5) * 0.6 +
+          Math.sin(angle * 3 - spin * 1.8) * 0.4
+        ) * 10 * dpr;
 
-      // Inner warping blob (on top)
-      ctx.beginPath();
-      for (let i = 0; i <= points; i++) {
-        const angle = (i / points) * Math.PI * 2;
-        const warp = blobNoise(angle, t) * 18 * dpr;
-        const r = buttonRadius + 6 * dpr + warp;
+        const r = buttonRadius + 6 * dpr + baseWarp + orbitWarp;
         ctx.lineTo(cx + Math.cos(angle) * r, cy + Math.sin(angle) * r);
       }
       ctx.closePath();
