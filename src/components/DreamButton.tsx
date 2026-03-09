@@ -7,6 +7,16 @@ interface DreamButtonProps {
   disabled: boolean;
 }
 
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  size: number;
+}
+
 function blobNoise(angle: number, t: number): number {
   return (
     Math.sin(angle * 2 + t * 0.7) * 0.45 +
@@ -18,6 +28,7 @@ function blobNoise(angle: number, t: number): number {
 export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<number>(0);
+  const particlesRef = useRef<Particle[]>([]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -26,7 +37,7 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
     if (!ctx) return;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const size = 240;
+    const size = 300;
     canvas.width = size * dpr;
     canvas.height = size * dpr;
     canvas.style.width = `${size}px`;
@@ -36,13 +47,40 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
     const cy = (size * dpr) / 2;
     const buttonRadius = 80 * dpr;
     const points = 120;
+    const particles = particlesRef.current;
+
+    const spawnParticle = (t: number) => {
+      const angle = Math.random() * Math.PI * 2;
+      const warp = blobNoise(angle, t) * 18 * dpr;
+      const r = buttonRadius + 6 * dpr + warp;
+      const speed = (0.3 + Math.random() * 0.5) * dpr;
+      particles.push({
+        x: cx + Math.cos(angle) * r,
+        y: cy + Math.sin(angle) * r,
+        vx: Math.cos(angle) * speed + (Math.random() - 0.5) * 0.3 * dpr,
+        vy: Math.sin(angle) * speed + (Math.random() - 0.5) * 0.3 * dpr,
+        life: 1,
+        maxLife: 60 + Math.random() * 60,
+        size: (1 + Math.random() * 2) * dpr,
+      });
+    };
 
     const animate = (time: number) => {
       const t = time * 0.001;
       ctx.clearRect(0, 0, size * dpr, size * dpr);
 
-      // One solid blob, one color, tight to button, no cutout needed
-      // (button body sits on top via z-index)
+      // Pulsing glow halo behind everything
+      const pulse = 0.4 + Math.sin(t * 0.8) * 0.15;
+      const glowR = buttonRadius + 40 * dpr;
+      const gradient = ctx.createRadialGradient(cx, cy, buttonRadius, cx, cy, glowR);
+      gradient.addColorStop(0, `rgba(124, 58, 237, ${pulse})`);
+      gradient.addColorStop(1, "rgba(124, 58, 237, 0)");
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Solid warping blob
       ctx.beginPath();
       for (let i = 0; i <= points; i++) {
         const angle = (i / points) * Math.PI * 2;
@@ -57,11 +95,38 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
       ctx.fillStyle = "#7C3AED";
       ctx.fill();
 
+      // Spawn particles from blob edge
+      if (particles.length < 40) {
+        spawnParticle(t);
+      }
+
+      // Update and draw particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy -= 0.01 * dpr;
+        p.life -= 1 / p.maxLife;
+
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+        ctx.fillStyle = "#7C3AED";
+        ctx.fill();
+      }
+
       frameRef.current = requestAnimationFrame(animate);
     };
 
     frameRef.current = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(frameRef.current);
+    return () => {
+      cancelAnimationFrame(frameRef.current);
+      particlesRef.current = [];
+    };
   }, []);
 
   return (
