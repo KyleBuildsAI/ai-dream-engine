@@ -202,7 +202,7 @@ export default function Home() {
 
         {view === "dreaming" && (
           <div className="animate-fade-in opacity-0">
-            <DreamCanvas phase={dreamPhase} seed={seeds[0] || ""} />
+            <DreamCanvas phase={dreamPhase} />
           </div>
         )}
 
