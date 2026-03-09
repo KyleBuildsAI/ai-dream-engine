@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
-import { Dream } from "@/lib/types";
+import { useState, useEffect, useCallback } from "react";
+import { Dream, DreamPhase } from "@/lib/types";
+import { parsePhase } from "@/lib/parsePhase";
 import DreamButton from "@/components/DreamButton";
 import DreamViewer from "@/components/DreamViewer";
 import DreamJournal from "@/components/DreamJournal";
-import ThinkingStream from "@/components/ThinkingStream";
+import DreamCanvas from "@/components/DreamCanvas";
 
 const STORAGE_KEY = "dream-engine-journal";
 
@@ -38,10 +39,7 @@ export default function Home() {
 
   const [seeds, setSeeds] = useState<string[]>([]);
   const [thinkingText, setThinkingText] = useState("");
-  const [isThinking, setIsThinking] = useState(false);
-  const [narrativeText, setNarrativeText] = useState("");
-  const [phase, setPhase] = useState<"waiting" | "thinking" | "writing">("waiting");
-  const narrativeRef = useRef<HTMLDivElement>(null);
+  const [dreamPhase, setDreamPhase] = useState<DreamPhase>("IDLE");
 
   useEffect(() => {
     setMounted(true);
@@ -55,19 +53,17 @@ export default function Home() {
   }, [dreams, mounted]);
 
   useEffect(() => {
-    if (narrativeRef.current) {
-      narrativeRef.current.scrollTop = narrativeRef.current.scrollHeight;
+    if (thinkingText) {
+      setDreamPhase(parsePhase(thinkingText));
     }
-  }, [narrativeText]);
+  }, [thinkingText]);
 
   const handleDream = useCallback(async () => {
     setView("dreaming");
     setError(null);
     setThinkingText("");
-    setNarrativeText("");
     setSeeds([]);
-    setIsThinking(false);
-    setPhase("waiting");
+    setDreamPhase("IDLE");
 
     let fullText = "";
     let dreamSeeds: string[] = [];
@@ -109,19 +105,14 @@ export default function Home() {
               setSeeds(event.data);
               break;
             case "thinking_start":
-              setIsThinking(true);
-              setPhase("thinking");
               break;
             case "thinking":
               setThinkingText((prev) => prev + event.data);
               break;
             case "thinking_end":
-              setIsThinking(false);
               break;
             case "text":
-              setPhase("writing");
               fullText += event.data;
-              setNarrativeText(fullText);
               break;
             case "done": {
               const titleMatch = fullText.match(/TITLE:\s*(.+)/);
@@ -210,55 +201,8 @@ export default function Home() {
         )}
 
         {view === "dreaming" && (
-          <div className="space-y-8 animate-fade-in opacity-0">
-            {/* Seed — single line, minimal */}
-            {seeds.length > 0 && (
-              <div className="text-center">
-                <span className="label-caps block mb-2">seed</span>
-                <p className="font-body text-xs text-muted/60 italic max-w-lg mx-auto leading-relaxed">
-                  {seeds[0]}
-                </p>
-              </div>
-            )}
-
-            {/* Thinking stream — the visual dream process */}
-            {(phase === "thinking" || thinkingText) && (
-              <ThinkingStream text={thinkingText} isActive={isThinking} />
-            )}
-
-            {/* Narrative stream */}
-            {phase === "writing" && narrativeText && (
-              <div className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <div className="h-px flex-1 bg-accent-soft/20" />
-                  <span className="label-caps text-accent-soft/40">surfacing</span>
-                  <div className="h-px flex-1 bg-accent-soft/20" />
-                </div>
-                <div ref={narrativeRef} className="glass-panel p-6 md:p-8">
-                  <div className="dream-narrative">
-                    <p className="whitespace-pre-wrap">{
-                      narrativeText
-                        .replace(/TITLE:\s*.+/, "")
-                        .replace(/MOOD:\s*.+/, "")
-                        .trim()
-                    }</p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Waiting state */}
-            {phase === "waiting" && (
-              <div className="flex flex-col items-center justify-center py-20 gap-6">
-                <div className="relative flex items-center justify-center w-16 h-16">
-                  <span className="absolute inset-0 rounded-full bg-accent/10 animate-pulse-slow" />
-                  <span className="w-2 h-2 rounded-full bg-accent-glow/60" />
-                </div>
-                <p className="font-heading text-lg text-muted/50 italic">
-                  falling asleep
-                </p>
-              </div>
-            )}
+          <div className="animate-fade-in opacity-0">
+            <DreamCanvas phase={dreamPhase} seed={seeds[0] || ""} />
           </div>
         )}
 
