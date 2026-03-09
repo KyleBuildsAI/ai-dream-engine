@@ -26,7 +26,7 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
     if (!ctx) return;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const size = 220;
+    const size = 240;
     canvas.width = size * dpr;
     canvas.height = size * dpr;
     canvas.style.width = `${size}px`;
@@ -46,8 +46,8 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
       ctx.beginPath();
       for (let i = 0; i <= points; i++) {
         const angle = (i / points) * Math.PI * 2;
-        const warp = blobNoise(angle, t) * 14 * dpr;
-        const r = buttonRadius + 4 * dpr + warp;
+        const warp = blobNoise(angle, t) * 18 * dpr;
+        const r = buttonRadius + 6 * dpr + warp;
         const px = cx + Math.cos(angle) * r;
         const py = cy + Math.sin(angle) * r;
         if (i === 0) ctx.moveTo(px, py);
