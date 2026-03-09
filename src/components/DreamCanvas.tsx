@@ -5,7 +5,6 @@ import { DreamPhase } from "@/lib/types";
 
 interface DreamCanvasProps {
   phase: DreamPhase;
-  seed: string;
 }
 
 interface Node {
@@ -58,7 +57,7 @@ function isMobile(): boolean {
   return typeof window !== "undefined" && window.innerWidth < 768;
 }
 
-export default function DreamCanvas({ phase, seed }: DreamCanvasProps) {
+export default function DreamCanvas({ phase }: DreamCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const nodesRef = useRef<Node[]>([]);
@@ -432,20 +431,12 @@ export default function DreamCanvas({ phase, seed }: DreamCanvasProps) {
       </div>
 
       {phaseLabel && (
-        <div className="absolute top-6 left-0 right-0 flex justify-center pointer-events-none">
+        <div className="absolute top-8 left-0 right-0 flex justify-center pointer-events-none">
           <span
-            className="font-body text-[10px] tracking-[0.25em] uppercase text-accent-soft/40 transition-opacity duration-700"
+            className="font-heading text-xl md:text-2xl font-500 tracking-[0.15em] uppercase text-accent-soft/50 transition-opacity duration-700"
           >
             {phaseLabel}
           </span>
-        </div>
-      )}
-
-      {seed && (
-        <div className="absolute bottom-6 left-0 right-0 flex justify-center pointer-events-none">
-          <p className="font-body text-[11px] text-muted/25 italic max-w-xs text-center leading-relaxed">
-            {seed}
-          </p>
         </div>
       )}
     </div>
