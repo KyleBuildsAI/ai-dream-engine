@@ -7,14 +7,12 @@ interface DreamButtonProps {
   disabled: boolean;
 }
 
-// Simple 2D noise using layered sine waves (no dependencies)
-function noise2d(x: number, y: number): number {
+// Low-frequency noise for broad, sweeping deformations
+function blobNoise(angle: number, t: number, seed: number): number {
   return (
-    Math.sin(x * 1.2 + y * 0.9) * 0.5 +
-    Math.sin(x * 0.7 - y * 1.3) * 0.3 +
-    Math.sin(x * 2.1 + y * 1.7) * 0.15 +
-    Math.cos(x * 0.5 + y * 2.3) * 0.25 +
-    Math.sin(x * 3.1 - y * 0.4) * 0.1
+    Math.sin(angle * 2 + t * 0.7 + seed) * 0.45 +
+    Math.sin(angle * 3 - t * 0.5 + seed * 1.3) * 0.3 +
+    Math.sin(angle * 1 + t * 1.1 + seed * 0.7) * 0.25
   );
 }
 
@@ -29,7 +27,7 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
     if (!ctx) return;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const size = 240;
+    const size = 360;
     canvas.width = size * dpr;
     canvas.height = size * dpr;
     canvas.style.width = `${size}px`;
@@ -37,18 +35,17 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
 
     const cx = (size * dpr) / 2;
     const cy = (size * dpr) / 2;
-    const baseRadius = 78 * dpr;
-    const points = 120;
+    const baseRadius = 80 * dpr;
+    const points = 90;
 
     const animate = (time: number) => {
-      const t = time * 0.0006;
+      const t = time * 0.001;
       ctx.clearRect(0, 0, size * dpr, size * dpr);
 
-      // Draw 3 blob layers: outer diffuse, mid glow, inner sharp
       const layers = [
-        { warp: 18 * dpr, blur: 8, alpha: 0.12, radiusOffset: 14 * dpr, color: [139, 92, 246] },
-        { warp: 14 * dpr, blur: 4, alpha: 0.25, radiusOffset: 6 * dpr, color: [139, 92, 246] },
-        { warp: 10 * dpr, blur: 1.5, alpha: 0.55, radiusOffset: 2 * dpr, color: [196, 181, 253] },
+        { warp: 50 * dpr, blur: 12, alpha: 0.10, radiusOffset: 18 * dpr, color: [124, 58, 237], seed: 0 },
+        { warp: 40 * dpr, blur: 5, alpha: 0.22, radiusOffset: 8 * dpr, color: [139, 92, 246], seed: 2.5 },
+        { warp: 30 * dpr, blur: 2, alpha: 0.45, radiusOffset: 3 * dpr, color: [196, 181, 253], seed: 5.0 },
       ];
 
       for (const layer of layers) {
@@ -56,40 +53,23 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
         ctx.filter = `blur(${layer.blur}px)`;
 
         const r = baseRadius + layer.radiusOffset;
-        // Build the warped blob path
-        ctx.beginPath();
-        for (let i = 0; i <= points; i++) {
-          const angle = (i / points) * Math.PI * 2;
-          const nx = Math.cos(angle) * 2.0 + t;
-          const ny = Math.sin(angle) * 2.0 + t * 0.7;
-          const warpAmount = noise2d(nx, ny) * layer.warp;
-          const px = cx + Math.cos(angle) * (r + warpAmount);
-          const py = cy + Math.sin(angle) * (r + warpAmount);
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
-        ctx.closePath();
 
-        // Cut out the inside to make it a ring
+        // Outer warped edge
         ctx.beginPath();
         for (let i = 0; i <= points; i++) {
           const angle = (i / points) * Math.PI * 2;
-          const nx = Math.cos(angle) * 2.0 + t;
-          const ny = Math.sin(angle) * 2.0 + t * 0.7;
-          const warpAmount = noise2d(nx, ny) * layer.warp;
-          const outerR = r + warpAmount;
-          const px = cx + Math.cos(angle) * outerR;
-          const py = cy + Math.sin(angle) * outerR;
+          const warp = blobNoise(angle, t, layer.seed) * layer.warp;
+          const px = cx + Math.cos(angle) * (r + warp);
+          const py = cy + Math.sin(angle) * (r + warp);
           if (i === 0) ctx.moveTo(px, py);
           else ctx.lineTo(px, py);
         }
-        // Inner circle (counter-clockwise for cutout)
+
+        // Inner cutout (slightly warped too, less extreme)
         for (let i = points; i >= 0; i--) {
           const angle = (i / points) * Math.PI * 2;
-          const nx = Math.cos(angle) * 2.0 + t;
-          const ny = Math.sin(angle) * 2.0 + t * 0.7;
-          const warpAmount = noise2d(nx, ny) * layer.warp * 0.5;
-          const innerR = baseRadius - 2 * dpr + warpAmount;
+          const warp = blobNoise(angle, t, layer.seed) * layer.warp * 0.3;
+          const innerR = baseRadius - 3 * dpr + warp;
           const px = cx + Math.cos(angle) * innerR;
           const py = cy + Math.sin(angle) * innerR;
           ctx.lineTo(px, py);
