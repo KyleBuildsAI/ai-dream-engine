@@ -7,48 +7,12 @@ interface DreamButtonProps {
   disabled: boolean;
 }
 
-function blobNoise(angle: number, t: number, seed: number): number {
+function blobNoise(angle: number, t: number): number {
   return (
-    Math.sin(angle * 2 + t * 0.7 + seed) * 0.45 +
-    Math.sin(angle * 3 - t * 0.5 + seed * 1.3) * 0.3 +
-    Math.sin(angle * 1 + t * 1.1 + seed * 0.7) * 0.25
+    Math.sin(angle * 2 + t * 0.7) * 0.45 +
+    Math.sin(angle * 3 - t * 0.5 + 1.3) * 0.3 +
+    Math.sin(angle * 1 + t * 1.1 + 0.7) * 0.25
   );
-}
-
-function blobPath(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  radius: number,
-  warp: number,
-  t: number,
-  seed: number,
-  points: number,
-) {
-  for (let i = 0; i <= points; i++) {
-    const angle = (i / points) * Math.PI * 2;
-    const w = blobNoise(angle, t, seed) * warp;
-    const px = cx + Math.cos(angle) * (radius + w);
-    const py = cy + Math.sin(angle) * (radius + w);
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
-  }
-}
-
-function circlePath(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  radius: number,
-  points: number,
-) {
-  // Counter-clockwise for evenodd cutout
-  for (let i = points; i >= 0; i--) {
-    const angle = (i / points) * Math.PI * 2;
-    const px = cx + Math.cos(angle) * radius;
-    const py = cy + Math.sin(angle) * radius;
-    ctx.lineTo(px, py);
-  }
 }
 
 export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
@@ -62,7 +26,7 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
     if (!ctx) return;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const size = 360;
+    const size = 260;
     canvas.width = size * dpr;
     canvas.height = size * dpr;
     canvas.style.width = `${size}px`;
@@ -71,37 +35,33 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
     const cx = (size * dpr) / 2;
     const cy = (size * dpr) / 2;
     const buttonRadius = 80 * dpr;
-    const points = 90;
-
-    // Solid purple colors — NO transparency
-    const layers = [
-      { outerR: buttonRadius + 35 * dpr, innerR: buttonRadius + 15 * dpr, warp: 50 * dpr, seed: 0,   color: "#4C1D95" },
-      { outerR: buttonRadius + 15 * dpr, innerR: buttonRadius + 4 * dpr,  warp: 40 * dpr, seed: 2.5, color: "#6D28D9" },
-      { outerR: buttonRadius + 4 * dpr,  innerR: buttonRadius,            warp: 30 * dpr, seed: 5.0, color: "#7C3AED" },
-    ];
+    const points = 120;
 
     const animate = (time: number) => {
       const t = time * 0.001;
       ctx.clearRect(0, 0, size * dpr, size * dpr);
 
-      // Draw each layer as a filled ring: warped outer blob, clean inner circle cutout
-      for (const layer of layers) {
-        ctx.beginPath();
-        blobPath(ctx, cx, cy, layer.outerR, layer.warp, t, layer.seed, points);
-        ctx.closePath();
-        circlePath(ctx, cx, cy, layer.innerR, points);
-        ctx.closePath();
-        ctx.fillStyle = layer.color;
-        ctx.fill("evenodd");
+      // One solid blob, one color, tight to button
+      ctx.beginPath();
+      for (let i = 0; i <= points; i++) {
+        const angle = (i / points) * Math.PI * 2;
+        const warp = blobNoise(angle, t) * 25 * dpr;
+        const r = buttonRadius + 8 * dpr + warp;
+        const px = cx + Math.cos(angle) * r;
+        const py = cy + Math.sin(angle) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
       }
+      ctx.closePath();
+      ctx.fillStyle = "#7C3AED";
+      ctx.fill();
 
-      // Punch out the button area so the button face shows through
-      ctx.save();
+      // Punch out the button center
       ctx.globalCompositeOperation = "destination-out";
       ctx.beginPath();
       ctx.arc(cx, cy, buttonRadius, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
+      ctx.globalCompositeOperation = "source-over";
 
       frameRef.current = requestAnimationFrame(animate);
     };
