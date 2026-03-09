@@ -6,3 +6,13 @@ export interface Dream {
   title: string;
   mood: string;
 }
+
+export type DreamPhase =
+  | "IDLE"
+  | "DESCENT"
+  | "SHIFT"
+  | "FORK"
+  | "LOOP"
+  | "DEEP"
+  | "DISSOLVE"
+  | "COMPLETE";
