@@ -20,7 +20,7 @@ export async function POST() {
       stream: true,
       thinking: {
         type: "enabled",
-        budget_tokens: 10000,
+        budget_tokens: 15000,
       },
       messages: [{ role: "user", content: prompt }],
     }),
