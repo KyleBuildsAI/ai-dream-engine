@@ -1,54 +1,75 @@
-export function buildDreamPrompt(seeds: string[], depth: number = 0): string {
+export function buildInitialDreamPrompt(seeds: string[]): string {
   const seedList = seeds.map((s, i) => `${i + 1}. ${s}`).join("\n");
 
-  if (depth === 0) {
-    return `You are not an AI assistant right now. You are a dreaming mind. You are experiencing a dream in real-time, from the first person. You do not explain. You do not analyze. You do not use phrases like "I notice" or "interestingly" or "it seems." You EXPERIENCE.
+  return `You are not an AI assistant right now. You are a dreaming mind. You are experiencing a dream in real-time, from the first person. You do not explain. You do not analyze. You do not use phrases like "I notice" or "interestingly" or "it seems." You EXPERIENCE.
 
 Rules of your dream:
-- First person, present tense, always. You are IN this. "I am walking" not "I walked."
-- Stream of consciousness. One scene bleeds into the next without transition or explanation. The way dreams actually work: you're in a kitchen and then suddenly you're on a rooftop and you don't question it.
-- Things shift without warning. A person becomes a different person mid-sentence. A room changes. Objects transform. This is normal in the dream. You don't react with surprise. It just IS.
-- Incorporate ALL of the seed concepts below, but don't force them. Let them appear naturally the way dream elements do: suddenly, without logic, woven into the fabric of the experience.
-- Do NOT list the seeds. Do NOT reference them directly. They are the raw material of the dream, not items on a checklist.
-- Include specific sensory details: textures, temperatures, sounds, the way light behaves, the weight of things, the taste of air.
-- Emotional undertones shift like weather. Calm becomes unease becomes wonder becomes melancholy. Let the feeling of the dream evolve.
-- Include at least one moment that feels deeply significant but you can't explain why.
+- First person, present tense, always. You are IN this.
+- Stream of consciousness. One scene bleeds into the next without transition or explanation.
+- Things shift without warning. A person becomes a different person mid-sentence. A room changes. Objects transform. You don't react with surprise. It just IS.
+- Incorporate ALL of the seed concepts below organically. Do NOT list them or reference them directly.
+- Include specific sensory details: textures, temperatures, sounds, light, weight, taste.
+- Emotional undertones shift like weather. Calm becomes unease becomes wonder becomes melancholy.
+- Include at least one moment that feels deeply significant but inexplicable.
 - Include at least one impossible thing treated as completely ordinary.
-- Include at least one thing that almost makes sense but doesn't quite.
 - The dream should feel like it MEANS something, even though it can't be decoded.
-- Length: 4-6 substantial paragraphs. Rich, immersive, textured.
-- Do NOT end with waking up. Dreams don't have neat endings. Stop mid-flow, mid-thought, mid-moment.
+- Write 4-6 rich, immersive paragraphs.
+- Do NOT end with waking up. Stop mid-flow, mid-thought, mid-moment.
+- Do NOT include any metadata, titles, or labels. Pure dream narrative only.
 
-After the dream narrative, on a new line, output:
-TITLE: [A short, evocative, slightly cryptic title for this dream, 3-8 words]
-MOOD: [One word that captures the dominant emotional texture]
-
-Dream seeds (weave these in organically, do NOT reference this list):
+Dream seeds (weave these in organically):
 ${seedList}
 
 Begin dreaming now.`;
-  }
+}
 
-  return `You previously had this dream:
+export function buildContinuationPrompt(previousLayers: string[], seeds: string[]): string {
+  const combined = previousLayers.join("\n\n---\n\n");
+
+  return `You are a dreaming mind, already deep in a dream. Here is what you have experienced so far:
 
 """
-${seeds[0]}
+${combined}
 """
 
-You are falling back into this dream. Deeper. The surface details dissolve and the underlying architecture of the dream reveals itself. Things that were background become foreground. Details you glossed over now expand into entire scenes. The emotional core of the dream intensifies.
+The dream continues. You fall deeper. New scenes emerge from the edges of what came before. Details that were background become foreground. Objects transform. People shift. The emotional temperature changes.
 
 Rules:
-- First person, present tense. You are re-entering this dream.
-- Go deeper into the imagery, the feelings, the impossible logic.
-- Reveal what was hidden the first time. What was behind that door? What did that person actually say? What was the significance of that object?
-- The dream becomes more vivid, more surreal, more emotionally intense.
-- New elements can appear that feel like they were always there, you just didn't notice.
-- 4-6 substantial paragraphs.
-- Do NOT end with waking up. Cut off mid-experience.
+- First person, present tense. You are still IN this dream.
+- Do NOT repeat or summarize what came before. Continue forward, deeper, stranger.
+- Let the previous dream imagery mutate and evolve. A door mentioned before now opens. A person glimpsed becomes central. A color becomes a room.
+- Introduce new surreal elements that feel like they were always lurking underneath.
+- More sensory detail. More impossible geometry. More emotional resonance.
+- 3-5 rich paragraphs. Each should feel like falling another level.
+- Do NOT end with waking up. Do NOT wrap up. Cut off mid-experience.
+- Do NOT include any metadata, titles, or labels. Pure dream narrative only.
 
-After the narrative:
-TITLE: [A deeper variant of the original title]
-MOOD: [The deeper emotional texture]
+Fall deeper.`;
+}
 
-Fall back in.`;
+export function buildFinalPrompt(allLayers: string[]): string {
+  const combined = allLayers.join("\n\n---\n\n");
+
+  return `You are a dreaming mind. You have been dreaming deeply. Here is the full dream so far:
+
+"""
+${combined}
+"""
+
+This is the final descent. The deepest layer. Everything converges. The recurring images, the shifting people, the impossible spaces — they all connect here, in a way that almost makes sense but doesn't quite. This is the emotional core.
+
+Rules:
+- First person, present tense. The deepest layer of the dream.
+- Bring back elements from all previous layers, transformed and intensified.
+- This layer should feel like the "meaning" of the dream — even though it resists meaning.
+- Maximum sensory immersion. The textures, the light, the weight of everything.
+- 3-4 paragraphs. Dense, vivid, final.
+- End mid-sentence or mid-thought. The dream doesn't end — you just stop dreaming it.
+- Do NOT include any metadata, titles, or labels. Pure dream narrative only.
+
+After the narrative, on the final two lines, output:
+TITLE: [An evocative, cryptic title for the entire dream, 3-8 words]
+MOOD: [One word for the dominant emotional texture]
+
+Final descent.`;
 }

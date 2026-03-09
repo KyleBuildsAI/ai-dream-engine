@@ -3,18 +3,15 @@ export interface Dream {
   timestamp: string;
   seeds: string[];
   narrative: string;
+  layers: string[];
   title: string;
   mood: string;
-  dreamDepth: number;
-  parentDreamId?: string;
+  durationMs: number;
+  layerCount: number;
 }
 
-export interface DreamRequest {
-  customSeeds?: string[];
-  seedCount?: number;
-  parentDream?: Dream;
-}
-
-export interface DreamResponse {
-  dream: Dream;
+export interface StreamEvent {
+  type: "layer_start" | "text" | "layer_end" | "meta" | "done" | "error";
+  data: string;
+  layer?: number;
 }
