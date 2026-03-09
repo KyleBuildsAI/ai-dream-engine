@@ -2,111 +2,126 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');
+@import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Inter:wght@300;400;500;600&display=swap");
 
 @layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
   body {
-    @apply bg-dream-bg text-dream-text font-ui antialiased;
+    @apply bg-void text-text-primary font-body;
+    font-weight: 400;
+    line-height: 1.65;
   }
 
   ::selection {
-    @apply bg-dream-purple/30 text-white;
+    background: rgba(124, 58, 237, 0.25);
+    color: #f4f2ff;
   }
 
   ::-webkit-scrollbar {
-    @apply w-2;
+    width: 6px;
   }
-
   ::-webkit-scrollbar-track {
-    @apply bg-dream-bg;
+    background: transparent;
   }
-
   ::-webkit-scrollbar-thumb {
-    @apply bg-dream-border rounded-full;
+    background: #2a2a3c;
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #4a4a6a;
   }
 
-  ::-webkit-scrollbar-thumb:hover {
-    @apply bg-dream-faint;
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 
 @layer components {
-  .grain-overlay {
+  .glass-panel {
+    @apply relative;
+    background: rgba(255, 255, 255, 0.02);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 1rem;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  }
+
+  .glass-panel::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.08),
+      transparent 50%,
+      transparent
+    );
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  .ambient-orbs {
     position: fixed;
     inset: 0;
     pointer-events: none;
-    z-index: 50;
-    opacity: 0.03;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
-    background-repeat: repeat;
-    animation: grain 0.5s steps(1) infinite;
+    z-index: 0;
+    overflow: hidden;
   }
 
-  .dream-gradient {
-    background: linear-gradient(
-      135deg,
-      theme('colors.dream.bg') 0%,
-      #0f1024 25%,
-      #110e20 50%,
-      #0d1118 75%,
-      theme('colors.dream.bg') 100%
-    );
+  .ambient-orbs::before {
+    content: "";
+    position: absolute;
+    width: 60vw;
+    height: 60vw;
+    top: -20%;
+    left: -10%;
+    background: radial-gradient(circle, rgba(124, 58, 237, 0.08) 0%, transparent 60%);
+    filter: blur(60px);
   }
 
-  .dream-text {
-    @apply font-dream text-xl md:text-2xl leading-relaxed;
-    text-rendering: optimizeLegibility;
+  .ambient-orbs::after {
+    content: "";
+    position: absolute;
+    width: 50vw;
+    height: 50vw;
+    bottom: -15%;
+    right: -10%;
+    background: radial-gradient(circle, rgba(99, 102, 241, 0.06) 0%, transparent 60%);
+    filter: blur(60px);
   }
 
-  .dream-paragraph {
-    @apply opacity-0;
-    animation: fadeInUp 0.8s ease-out forwards;
+  .label-caps {
+    @apply font-body text-muted;
+    font-size: clamp(0.65rem, 0.6rem + 0.2vw, 0.75rem);
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
   }
 
-  .seed-pill {
-    @apply inline-block px-3 py-1.5 rounded-full text-xs
-           bg-dream-purple/10 text-dream-purple border border-dream-purple/20
-           transition-all duration-300 hover:bg-dream-purple/20 hover:border-dream-purple/40;
+  .dream-narrative {
+    @apply font-heading text-dream text-text-primary/90;
   }
 
-  .shimmer-loading {
-    background: linear-gradient(
-      90deg,
-      theme('colors.dream.surface') 0%,
-      theme('colors.dream.card') 50%,
-      theme('colors.dream.surface') 100%
-    );
-    background-size: 200% 100%;
-    animation: shimmer 3s ease-in-out infinite;
+  .dream-narrative p {
+    @apply mb-8;
   }
 
-  .breathing-button {
-    @apply relative overflow-hidden;
-    animation: breathe 4s ease-in-out infinite;
+  .dream-narrative p:last-child {
+    @apply mb-0;
   }
-
-  .breathing-button::before {
-    content: '';
-    @apply absolute inset-0 rounded-full;
-    background: radial-gradient(
-      circle at center,
-      theme('colors.dream.purple') 0%,
-      transparent 70%
-    );
-    opacity: 0.15;
-    animation: breathe 4s ease-in-out infinite;
-  }
-}
-
-@layer utilities {
-  .text-balance {
-    text-wrap: balance;
-  }
-
-  .stagger-1 { animation-delay: 0.1s; }
-  .stagger-2 { animation-delay: 0.3s; }
-  .stagger-3 { animation-delay: 0.5s; }
-  .stagger-4 { animation-delay: 0.7s; }
-  .stagger-5 { animation-delay: 0.9s; }
-  .stagger-6 { animation-delay: 1.1s; }
 }

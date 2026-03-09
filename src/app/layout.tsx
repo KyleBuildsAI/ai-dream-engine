@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "AI Dream Engine",
-  description: "Let an AI dream. Surreal, first-person narratives generated from random concept seeds.",
+  title: "Dream Engine",
+  description:
+    "An AI dreaming machine. Surreal first-person narratives generated through continuous deep thought.",
   openGraph: {
-    title: "AI Dream Engine",
-    description: "Let an AI dream. Surreal, first-person narratives generated from random concept seeds.",
+    title: "Dream Engine",
+    description:
+      "An AI dreaming machine. Surreal first-person narratives generated through continuous deep thought.",
     type: "website",
   },
 };
@@ -18,9 +20,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className="dream-gradient min-h-screen">
-        <div className="grain-overlay" />
-        {children}
+      <body>
+        <div className="ambient-orbs" />
+        <div className="relative z-10">{children}</div>
       </body>
     </html>
   );
