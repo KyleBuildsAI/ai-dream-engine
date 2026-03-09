@@ -16,7 +16,7 @@ export async function POST() {
       headers: {
         "Content-Type": "application/json",
         "x-api-key": process.env.ANTHROPIC_API_KEY!,
-        "anthropic-version": "2025-04-14",
+        "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
         model: MODEL,
