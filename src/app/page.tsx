@@ -1,16 +1,13 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { Dream } from "@/lib/types";
-import { generateSeeds } from "@/lib/seeds";
-import DreamControls from "@/components/DreamControls";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { Dream, StreamEvent } from "@/lib/types";
+import DreamButton from "@/components/DreamButton";
+import DreamProgress from "@/components/DreamProgress";
 import DreamViewer from "@/components/DreamViewer";
 import DreamJournal from "@/components/DreamJournal";
-import LoadingDream from "@/components/LoadingDream";
-import SeedDisplay from "@/components/SeedDisplay";
 
-const STORAGE_KEY = "ai-dream-engine-journal";
-const COOLDOWN_MS = 5000;
+const STORAGE_KEY = "dream-engine-journal";
 
 function loadDreams(): Dream[] {
   if (typeof window === "undefined") return [];
@@ -26,27 +23,30 @@ function saveDreams(dreams: Dream[]) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(dreams));
   } catch {
-    // localStorage full or unavailable
+    /* storage full */
   }
 }
 
-type View = "dream" | "journal";
+type View = "home" | "dreaming" | "viewing" | "journal";
 
 export default function Home() {
   const [dreams, setDreams] = useState<Dream[]>([]);
   const [currentDream, setCurrentDream] = useState<Dream | null>(null);
-  const [previewSeeds, setPreviewSeeds] = useState<string[]>([]);
-  const [seedsVisible, setSeedsVisible] = useState(true);
-  const [isLoading, setIsLoading] = useState(false);
-  const [cooldown, setCooldown] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<View>("dream");
+  const [view, setView] = useState<View>("home");
   const [mounted, setMounted] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Dreaming state
+  const [currentLayer, setCurrentLayer] = useState(1);
+  const [dreamStatus, setDreamStatus] = useState("descending");
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [streamedLayers, setStreamedLayers] = useState<string[]>([]);
+  const startTimeRef = useRef<number>(0);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     setMounted(true);
     setDreams(loadDreams());
-    setPreviewSeeds(generateSeeds(5));
   }, []);
 
   useEffect(() => {
@@ -55,194 +55,236 @@ export default function Home() {
     }
   }, [dreams, mounted]);
 
-  const handleDream = useCallback(
-    async (seedCount: number, customSeeds?: string[]) => {
-      setIsLoading(true);
-      setError(null);
-      setCurrentDream(null);
-      setView("dream");
+  const startTimer = useCallback(() => {
+    startTimeRef.current = Date.now();
+    timerRef.current = setInterval(() => {
+      setElapsedMs(Date.now() - startTimeRef.current);
+    }, 1000);
+  }, []);
 
-      try {
-        const body: Record<string, unknown> = { seedCount };
-        if (customSeeds && customSeeds.length > 0) {
-          const randomSeeds = generateSeeds(
-            Math.max(0, seedCount - customSeeds.length)
-          );
-          body.customSeeds = [...customSeeds, ...randomSeeds].slice(
-            0,
-            seedCount
-          );
-        }
-
-        const res = await fetch("/api/dream", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        });
-
-        if (!res.ok) {
-          throw new Error("Dream generation failed");
-        }
-
-        const data = await res.json();
-        setCurrentDream(data.dream);
-        setDreams((prev) => [...prev, data.dream]);
-
-        setCooldown(true);
-        setTimeout(() => setCooldown(false), COOLDOWN_MS);
-      } catch {
-        setError("The dream slipped away\u2026");
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    []
-  );
-
-  const handleGoDeeper = useCallback(async (dream: Dream) => {
-    setIsLoading(true);
-    setError(null);
-    setView("dream");
-
-    try {
-      const res = await fetch("/api/dream-deeper", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ parentDream: dream }),
-      });
-
-      if (!res.ok) {
-        throw new Error("Failed to go deeper");
-      }
-
-      const data = await res.json();
-      setCurrentDream(data.dream);
-      setDreams((prev) => [...prev, data.dream]);
-
-      setCooldown(true);
-      setTimeout(() => setCooldown(false), COOLDOWN_MS);
-    } catch {
-      setError("The dream slipped away\u2026");
-    } finally {
-      setIsLoading(false);
+  const stopTimer = useCallback(() => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
     }
   }, []);
 
+  const handleDream = useCallback(async () => {
+    setView("dreaming");
+    setError(null);
+    setCurrentLayer(1);
+    setDreamStatus("descending");
+    setStreamedLayers([]);
+    setElapsedMs(0);
+    startTimer();
+
+    let seeds: string[] = [];
+    const layers: string[] = [];
+
+    try {
+      const res = await fetch("/api/dream", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seedCount: 7 }),
+      });
+
+      if (!res.ok || !res.body) {
+        throw new Error("Failed to start dreaming");
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          let event: StreamEvent;
+          try {
+            event = JSON.parse(line);
+          } catch {
+            continue;
+          }
+
+          switch (event.type) {
+            case "meta": {
+              const meta = JSON.parse(event.data);
+              seeds = meta.seeds;
+              break;
+            }
+            case "layer_start":
+              setCurrentLayer(event.layer || 1);
+              setDreamStatus(event.data);
+              break;
+            case "text":
+              layers.push(event.data);
+              setStreamedLayers([...layers]);
+              break;
+            case "done": {
+              const final = JSON.parse(event.data);
+              stopTimer();
+
+              const dream: Dream = {
+                id: crypto.randomUUID(),
+                timestamp: new Date().toISOString(),
+                seeds: final.seeds || seeds,
+                narrative: layers.join("\n\n"),
+                layers: [...layers],
+                title: final.title,
+                mood: final.mood,
+                durationMs: final.durationMs,
+                layerCount: final.layerCount,
+              };
+
+              setCurrentDream(dream);
+              setDreams((prev) => [...prev, dream]);
+              setView("viewing");
+              break;
+            }
+            case "error":
+              throw new Error(event.data);
+          }
+        }
+      }
+    } catch (err) {
+      stopTimer();
+      setError(
+        err instanceof Error ? err.message : "the dream slipped away"
+      );
+      setView("home");
+    }
+  }, [startTimer, stopTimer]);
+
   const handleDreamAgain = useCallback(() => {
     setCurrentDream(null);
-    setPreviewSeeds(generateSeeds(5));
     setError(null);
+    setView("home");
   }, []);
 
   const handleSelectDream = useCallback((dream: Dream) => {
     setCurrentDream(dream);
-    setView("dream");
+    setView("viewing");
   }, []);
 
   return (
-    <main className="relative z-10 min-h-screen px-4 py-8 md:py-16">
-      <div className="max-w-4xl mx-auto">
-        {/* Header */}
-        <header className="text-center mb-12 md:mb-16">
-          <h1 className="font-dream text-4xl md:text-6xl font-semibold text-dream-text tracking-tight mb-3">
-            dream engine
-          </h1>
-          <p className="text-dream-muted text-sm md:text-base">
-            let the machine dream
-          </p>
+    <main className="min-h-screen px-5 md:px-8">
+      {/* Navigation */}
+      <nav className="max-w-[680px] mx-auto flex items-center justify-between py-8 md:py-12">
+        <button
+          onClick={() => {
+            setView("home");
+            setCurrentDream(null);
+          }}
+          className="font-heading text-lg font-500 text-text-primary/80 hover:text-text-primary transition-colors duration-200"
+        >
+          dream engine
+        </button>
 
-          {/* View toggle */}
-          {mounted && dreams.length > 0 && (
-            <div className="flex items-center justify-center gap-1 mt-6">
-              <button
-                onClick={() => setView("dream")}
-                className={`px-4 py-1.5 rounded-full text-sm transition-all duration-300 ${
-                  view === "dream"
-                    ? "bg-dream-surface text-dream-text border border-dream-border"
-                    : "text-dream-faint hover:text-dream-muted"
-                }`}
-              >
-                dream
-              </button>
-              <button
-                onClick={() => setView("journal")}
-                className={`px-4 py-1.5 rounded-full text-sm transition-all duration-300 ${
-                  view === "journal"
-                    ? "bg-dream-surface text-dream-text border border-dream-border"
-                    : "text-dream-faint hover:text-dream-muted"
-                }`}
-              >
-                journal ({dreams.length})
-              </button>
+        {mounted && dreams.length > 0 && (
+          <button
+            onClick={() => setView(view === "journal" ? "home" : "journal")}
+            className="label-caps hover:text-dim transition-colors duration-200"
+          >
+            {view === "journal" ? "close" : `journal (${dreams.length})`}
+          </button>
+        )}
+      </nav>
+
+      {/* Content */}
+      <div className="max-w-[680px] mx-auto pb-20">
+        {/* Home / idle state */}
+        {view === "home" && (
+          <div className="flex flex-col items-center justify-center min-h-[70vh] gap-12">
+            <div className="text-center space-y-4 max-w-md">
+              <h1 className="font-heading text-hero font-700 text-text-bright">
+                dream engine
+              </h1>
+              <p className="font-body text-sm text-muted leading-relaxed max-w-sm mx-auto">
+                One button. The machine dreams for 3&ndash;5 minutes, building
+                layer upon layer of surreal narrative through continuous deep
+                thought.
+              </p>
             </div>
-          )}
-        </header>
 
-        {/* Main content */}
-        {view === "journal" ? (
-          <DreamJournal dreams={dreams} onSelectDream={handleSelectDream} />
-        ) : (
-          <div className="space-y-12">
-            {/* Controls - only show when not viewing a dream */}
-            {!currentDream && !isLoading && (
-              <>
-                <DreamControls
-                  onDream={handleDream}
-                  onPreviewSeeds={setPreviewSeeds}
-                  isLoading={isLoading}
-                  cooldown={cooldown}
-                />
+            <DreamButton onClick={handleDream} disabled={false} />
 
-                {/* Preview seeds */}
-                {previewSeeds.length > 0 && (
-                  <div className="max-w-2xl mx-auto">
-                    <SeedDisplay
-                      seeds={previewSeeds}
-                      visible={seedsVisible}
-                      onToggle={() => setSeedsVisible(!seedsVisible)}
-                    />
-                  </div>
-                )}
-              </>
-            )}
-
-            {/* Error */}
             {error && (
-              <div className="text-center animate-fade-in">
-                <p className="font-dream text-xl text-dream-muted italic">
+              <div className="glass-panel px-6 py-4 animate-fade-in opacity-0">
+                <p className="font-heading text-sm text-accent-soft italic text-center">
                   {error}
                 </p>
-                <button
-                  onClick={handleDreamAgain}
-                  className="mt-4 px-6 py-2 rounded-lg bg-dream-surface border border-dream-border text-dream-muted text-sm hover:bg-dream-card hover:text-dream-text transition-all duration-300"
-                >
-                  try again
-                </button>
               </div>
-            )}
-
-            {/* Loading */}
-            {isLoading && <LoadingDream />}
-
-            {/* Current dream */}
-            {currentDream && !isLoading && (
-              <DreamViewer
-                dream={currentDream}
-                onDreamAgain={handleDreamAgain}
-                onGoDeeper={handleGoDeeper}
-                isLoading={isLoading}
-              />
             )}
           </div>
         )}
 
-        {/* Footer */}
-        <footer className="text-center mt-16 md:mt-24 pb-8">
-          <p className="text-dream-faint text-xs">
-            powered by wandering neurons
-          </p>
-        </footer>
+        {/* Dreaming state */}
+        {view === "dreaming" && (
+          <div className="min-h-[70vh] flex flex-col">
+            <DreamProgress
+              currentLayer={currentLayer}
+              elapsedMs={elapsedMs}
+              status={dreamStatus}
+            />
+
+            {/* Live streamed layers */}
+            {streamedLayers.length > 0 && (
+              <div className="mt-8 glass-panel p-6 md:p-8 animate-fade-in opacity-0">
+                <div className="dream-narrative">
+                  {streamedLayers.map((layer, i) => {
+                    const paragraphs = layer.split("\n\n").filter(Boolean);
+                    return (
+                      <div key={i} className="mb-8 last:mb-0">
+                        {i > 0 && (
+                          <div className="flex items-center gap-3 mb-5">
+                            <span className="label-caps text-accent-soft/40">
+                              layer {i + 1}
+                            </span>
+                            <span className="flex-1 h-px bg-subtle/30" />
+                          </div>
+                        )}
+                        {paragraphs.map((p, j) => (
+                          <p
+                            key={j}
+                            className="opacity-0 animate-fade-up"
+                            style={{ animationDelay: `${j * 0.1}s` }}
+                          >
+                            {p}
+                          </p>
+                        ))}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Viewing a completed dream */}
+        {view === "viewing" && currentDream && (
+          <DreamViewer dream={currentDream} onDreamAgain={handleDreamAgain} />
+        )}
+
+        {/* Journal */}
+        {view === "journal" && (
+          <DreamJournal dreams={dreams} onSelectDream={handleSelectDream} />
+        )}
       </div>
+
+      {/* Footer */}
+      <footer className="max-w-[680px] mx-auto pb-8 text-center">
+        <span className="label-caps text-muted/40">
+          powered by continuous thought
+        </span>
+      </footer>
     </main>
   );
 }
