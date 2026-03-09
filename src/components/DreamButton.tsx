@@ -43,9 +43,9 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
       ctx.clearRect(0, 0, size * dpr, size * dpr);
 
       const layers = [
-        { warp: 50 * dpr, blur: 12, alpha: 0.10, radiusOffset: 18 * dpr, color: [124, 58, 237], seed: 0 },
-        { warp: 40 * dpr, blur: 5, alpha: 0.22, radiusOffset: 8 * dpr, color: [139, 92, 246], seed: 2.5 },
-        { warp: 30 * dpr, blur: 2, alpha: 0.45, radiusOffset: 3 * dpr, color: [196, 181, 253], seed: 5.0 },
+        { warp: 50 * dpr, blur: 14, alpha: 0.25, radiusOffset: 18 * dpr, color: [124, 58, 237], seed: 0 },
+        { warp: 40 * dpr, blur: 6, alpha: 0.45, radiusOffset: 8 * dpr, color: [139, 92, 246], seed: 2.5 },
+        { warp: 30 * dpr, blur: 2, alpha: 0.7, radiusOffset: 3 * dpr, color: [167, 139, 250], seed: 5.0 },
       ];
 
       for (const layer of layers) {
@@ -54,7 +54,7 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
 
         const r = baseRadius + layer.radiusOffset;
 
-        // Outer warped edge
+        // Outer warped blob (clockwise)
         ctx.beginPath();
         for (let i = 0; i <= points; i++) {
           const angle = (i / points) * Math.PI * 2;
@@ -64,12 +64,13 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
           if (i === 0) ctx.moveTo(px, py);
           else ctx.lineTo(px, py);
         }
+        ctx.closePath();
 
-        // Inner cutout (slightly warped too, less extreme)
+        // Inner cutout (counter-clockwise for evenodd)
+        ctx.moveTo(cx + baseRadius - 2 * dpr, cy);
         for (let i = points; i >= 0; i--) {
           const angle = (i / points) * Math.PI * 2;
-          const warp = blobNoise(angle, t, layer.seed) * layer.warp * 0.3;
-          const innerR = baseRadius - 3 * dpr + warp;
+          const innerR = baseRadius - 2 * dpr;
           const px = cx + Math.cos(angle) * innerR;
           const py = cy + Math.sin(angle) * innerR;
           ctx.lineTo(px, py);
@@ -78,7 +79,7 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
 
         const [cr, cg, cb] = layer.color;
         ctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${layer.alpha})`;
-        ctx.fill();
+        ctx.fill("evenodd");
         ctx.restore();
       }
 
