@@ -50,20 +50,21 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
       for (let i = 0; i <= points; i++) {
         const angle = (i / points) * Math.PI * 2;
 
-        // Base organic warp (the original blob breathing)
+        // Base organic warp (breathing)
         const baseWarp = (
           Math.sin(angle * 2 + t * 0.7) * 0.45 +
           Math.sin(angle * 3 - t * 0.5 + 1.3) * 0.3 +
           Math.sin(angle * 1 + t * 1.1 + 0.7) * 0.25
-        ) * 12 * dpr;
+        ) * 10 * dpr;
 
         // Slow orbiting bulge that rotates around
         const orbitWarp = (
           Math.sin(angle * 2 + spin * 2.5) * 0.6 +
           Math.sin(angle * 3 - spin * 1.8) * 0.4
-        ) * 10 * dpr;
+        ) * 8 * dpr;
 
-        const r = buttonRadius + 6 * dpr + baseWarp + orbitWarp;
+        // Always extend past button — clamp so blob never hides under it
+        const r = Math.max(buttonRadius + 4 * dpr, buttonRadius + 14 * dpr + baseWarp + orbitWarp);
         ctx.lineTo(cx + Math.cos(angle) * r, cy + Math.sin(angle) * r);
       }
       ctx.closePath();
