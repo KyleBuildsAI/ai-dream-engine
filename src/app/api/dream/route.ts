@@ -4,7 +4,7 @@ import { buildDreamPrompt } from "@/lib/dreamPrompt";
 const MODEL = "claude-opus-4-20250514";
 
 export async function POST() {
-  const seeds = generateSeeds(3);
+  const seeds = generateSeeds(1);
   const prompt = buildDreamPrompt(seeds);
 
   const response = await fetch("https://api.anthropic.com/v1/messages", {

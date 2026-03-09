@@ -5,6 +5,7 @@ import { Dream } from "@/lib/types";
 import DreamButton from "@/components/DreamButton";
 import DreamViewer from "@/components/DreamViewer";
 import DreamJournal from "@/components/DreamJournal";
+import ThinkingStream from "@/components/ThinkingStream";
 
 const STORAGE_KEY = "dream-engine-journal";
 
@@ -35,13 +36,11 @@ export default function Home() {
   const [mounted, setMounted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Streaming state
   const [seeds, setSeeds] = useState<string[]>([]);
   const [thinkingText, setThinkingText] = useState("");
   const [isThinking, setIsThinking] = useState(false);
   const [narrativeText, setNarrativeText] = useState("");
   const [phase, setPhase] = useState<"waiting" | "thinking" | "writing">("waiting");
-  const thinkingRef = useRef<HTMLDivElement>(null);
   const narrativeRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -55,14 +54,6 @@ export default function Home() {
     }
   }, [dreams, mounted]);
 
-  // Auto-scroll thinking panel
-  useEffect(() => {
-    if (thinkingRef.current) {
-      thinkingRef.current.scrollTop = thinkingRef.current.scrollHeight;
-    }
-  }, [thinkingText]);
-
-  // Auto-scroll narrative
   useEffect(() => {
     if (narrativeRef.current) {
       narrativeRef.current.scrollTop = narrativeRef.current.scrollHeight;
@@ -199,7 +190,6 @@ export default function Home() {
       </nav>
 
       <div className="max-w-[780px] mx-auto pb-20">
-        {/* Home */}
         {view === "home" && (
           <div className="flex flex-col items-center justify-center min-h-[70vh] gap-12">
             <div className="text-center space-y-4 max-w-md">
@@ -207,8 +197,7 @@ export default function Home() {
                 dream engine
               </h1>
               <p className="font-body text-sm text-muted leading-relaxed max-w-sm mx-auto">
-                Press the button. Watch the machine think. Then read what it
-                dreamed.
+                Press the button. Watch the machine dream. Then read what it saw.
               </p>
             </div>
             <DreamButton onClick={handleDream} disabled={false} />
@@ -220,52 +209,31 @@ export default function Home() {
           </div>
         )}
 
-        {/* Dreaming — real-time thinking + narrative */}
         {view === "dreaming" && (
-          <div className="space-y-6 animate-fade-in opacity-0">
-            {/* Seeds */}
+          <div className="space-y-8 animate-fade-in opacity-0">
+            {/* Seed — single line, minimal */}
             {seeds.length > 0 && (
-              <div className="flex items-center gap-3 flex-wrap">
-                <span className="label-caps">seeds</span>
-                {seeds.map((seed, i) => (
-                  <span
-                    key={i}
-                    className="px-2.5 py-1 rounded-md text-xs font-body text-muted bg-surface border border-subtle/50"
-                  >
-                    {seed}
-                  </span>
-                ))}
+              <div className="text-center">
+                <span className="label-caps block mb-2">seed</span>
+                <p className="font-body text-xs text-muted/60 italic max-w-lg mx-auto leading-relaxed">
+                  {seeds[0]}
+                </p>
               </div>
             )}
 
-            {/* Thinking stream */}
+            {/* Thinking stream — the visual dream process */}
             {(phase === "thinking" || thinkingText) && (
-              <div className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <span className="label-caps text-accent-soft/60">
-                    dreaming
-                  </span>
-                  {isThinking && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-accent-glow/60 animate-pulse-slow" />
-                  )}
-                </div>
-                <div
-                  ref={thinkingRef}
-                  className="glass-panel p-5 max-h-[300px] overflow-y-auto"
-                >
-                  <p className="font-body text-xs leading-relaxed text-muted/50 whitespace-pre-wrap">
-                    {thinkingText}
-                  </p>
-                </div>
-              </div>
+              <ThinkingStream text={thinkingText} isActive={isThinking} />
             )}
 
             {/* Narrative stream */}
             {phase === "writing" && narrativeText && (
-              <div className="space-y-2">
-                <span className="label-caps text-accent-soft/60">
-                  surfacing
-                </span>
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <div className="h-px flex-1 bg-accent-soft/20" />
+                  <span className="label-caps text-accent-soft/40">surfacing</span>
+                  <div className="h-px flex-1 bg-accent-soft/20" />
+                </div>
                 <div ref={narrativeRef} className="glass-panel p-6 md:p-8">
                   <div className="dream-narrative">
                     <p className="whitespace-pre-wrap">{
@@ -294,12 +262,10 @@ export default function Home() {
           </div>
         )}
 
-        {/* Viewing */}
         {view === "viewing" && currentDream && (
           <DreamViewer dream={currentDream} onDreamAgain={handleDreamAgain} />
         )}
 
-        {/* Journal */}
         {view === "journal" && (
           <DreamJournal dreams={dreams} onSelectDream={handleSelectDream} />
         )}
