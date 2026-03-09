@@ -35,15 +35,7 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
     const cx = (size * dpr) / 2;
     const cy = (size * dpr) / 2;
     const buttonRadius = 80 * dpr;
-    const blobPoints = 120;
-
-    // Orbiting wave arcs — each is a thick wavy ribbon circling the button
-    const arcs = [
-      { speed: 0.15, radius: buttonRadius + 22 * dpr, width: 8 * dpr, span: 1.2, waveAmp: 6 * dpr, waveFreq: 5, offset: 0 },
-      { speed: -0.12, radius: buttonRadius + 30 * dpr, width: 6 * dpr, span: 1.0, waveAmp: 5 * dpr, waveFreq: 4, offset: 2.1 },
-      { speed: 0.09, radius: buttonRadius + 38 * dpr, width: 5 * dpr, span: 0.8, waveAmp: 4 * dpr, waveFreq: 6, offset: 4.2 },
-      { speed: -0.07, radius: buttonRadius + 26 * dpr, width: 7 * dpr, span: 1.4, waveAmp: 7 * dpr, waveFreq: 3, offset: 1.0 },
-    ];
+    const points = 120;
 
     const animate = (time: number) => {
       const t = time * 0.001;
@@ -60,53 +52,43 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
       ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Orbiting wave arcs
-      for (const arc of arcs) {
-        const arcAngle = arc.offset + t * arc.speed;
-        const steps = 60;
+      // Outer orbiting ring — one continuous warped circle that slowly rotates
+      const spin = t * 0.12;
+      const ringRadius = buttonRadius + 28 * dpr;
+      const ringWidth = 10 * dpr;
 
-        // Build outer edge
-        const outerPoints: { x: number; y: number }[] = [];
-        const innerPoints: { x: number; y: number }[] = [];
-
-        for (let i = 0; i <= steps; i++) {
-          const frac = i / steps;
-          const a = arcAngle + frac * arc.span;
-          const wave = Math.sin(a * arc.waveFreq + t * 0.6) * arc.waveAmp;
-          // Taper at edges
-          const taper = Math.sin(frac * Math.PI);
-          const outerR = arc.radius + wave * taper + arc.width * 0.5 * taper;
-          const innerR = arc.radius + wave * taper - arc.width * 0.5 * taper;
-
-          outerPoints.push({ x: cx + Math.cos(a) * outerR, y: cy + Math.sin(a) * outerR });
-          innerPoints.push({ x: cx + Math.cos(a) * innerR, y: cy + Math.sin(a) * innerR });
-        }
-
-        ctx.beginPath();
-        for (let i = 0; i < outerPoints.length; i++) {
-          const p = outerPoints[i];
-          if (i === 0) ctx.moveTo(p.x, p.y);
-          else ctx.lineTo(p.x, p.y);
-        }
-        for (let i = innerPoints.length - 1; i >= 0; i--) {
-          const p = innerPoints[i];
-          ctx.lineTo(p.x, p.y);
-        }
-        ctx.closePath();
-        ctx.fillStyle = "#7C3AED";
-        ctx.fill();
-      }
-
-      // Solid warping blob (on top of arcs)
+      // Outer edge
       ctx.beginPath();
-      for (let i = 0; i <= blobPoints; i++) {
-        const angle = (i / blobPoints) * Math.PI * 2;
+      for (let i = 0; i <= points; i++) {
+        const angle = (i / points) * Math.PI * 2;
+        const wave = Math.sin(angle * 3 + spin * 3) * 8 * dpr +
+                     Math.sin(angle * 2 - spin * 2) * 5 * dpr;
+        const r = ringRadius + wave + ringWidth * 0.5;
+        ctx.lineTo(cx + Math.cos(angle + spin) * r, cy + Math.sin(angle + spin) * r);
+      }
+      ctx.closePath();
+
+      // Inner edge (reverse winding)
+      ctx.moveTo(cx + Math.cos(spin) * (ringRadius - ringWidth * 0.5), cy + Math.sin(spin) * (ringRadius - ringWidth * 0.5));
+      for (let i = points; i >= 0; i--) {
+        const angle = (i / points) * Math.PI * 2;
+        const wave = Math.sin(angle * 3 + spin * 3) * 8 * dpr +
+                     Math.sin(angle * 2 - spin * 2) * 5 * dpr;
+        const r = ringRadius + wave - ringWidth * 0.5;
+        ctx.lineTo(cx + Math.cos(angle + spin) * r, cy + Math.sin(angle + spin) * r);
+      }
+      ctx.closePath();
+
+      ctx.fillStyle = "#7C3AED";
+      ctx.fill("evenodd");
+
+      // Inner warping blob (on top)
+      ctx.beginPath();
+      for (let i = 0; i <= points; i++) {
+        const angle = (i / points) * Math.PI * 2;
         const warp = blobNoise(angle, t) * 18 * dpr;
         const r = buttonRadius + 6 * dpr + warp;
-        const px = cx + Math.cos(angle) * r;
-        const py = cy + Math.sin(angle) * r;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
+        ctx.lineTo(cx + Math.cos(angle) * r, cy + Math.sin(angle) * r);
       }
       ctx.closePath();
       ctx.fillStyle = "#7C3AED";
