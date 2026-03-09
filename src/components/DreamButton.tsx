@@ -7,13 +7,35 @@ interface DreamButtonProps {
   disabled: boolean;
 }
 
-// Low-frequency noise for broad, sweeping deformations
 function blobNoise(angle: number, t: number, seed: number): number {
   return (
     Math.sin(angle * 2 + t * 0.7 + seed) * 0.45 +
     Math.sin(angle * 3 - t * 0.5 + seed * 1.3) * 0.3 +
     Math.sin(angle * 1 + t * 1.1 + seed * 0.7) * 0.25
   );
+}
+
+function drawBlob(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  warpAmount: number,
+  t: number,
+  seed: number,
+  points: number,
+) {
+  ctx.beginPath();
+  for (let i = 0; i <= points; i++) {
+    const angle = (i / points) * Math.PI * 2;
+    const warp = blobNoise(angle, t, seed) * warpAmount;
+    const r = radius + warp;
+    const px = cx + Math.cos(angle) * r;
+    const py = cy + Math.sin(angle) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
 }
 
 export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
@@ -35,53 +57,51 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
 
     const cx = (size * dpr) / 2;
     const cy = (size * dpr) / 2;
-    const baseRadius = 80 * dpr;
+    const buttonRadius = 80 * dpr;
     const points = 90;
 
     const animate = (time: number) => {
       const t = time * 0.001;
       ctx.clearRect(0, 0, size * dpr, size * dpr);
 
+      // Draw blob layers from outermost to innermost (no canvas blur)
+      // Each layer is multiple passes at decreasing opacity for soft glow
       const layers = [
-        { warp: 50 * dpr, blur: 14, alpha: 0.25, radiusOffset: 18 * dpr, color: [124, 58, 237], seed: 0 },
-        { warp: 40 * dpr, blur: 6, alpha: 0.45, radiusOffset: 8 * dpr, color: [139, 92, 246], seed: 2.5 },
-        { warp: 30 * dpr, blur: 2, alpha: 0.7, radiusOffset: 3 * dpr, color: [167, 139, 250], seed: 5.0 },
+        { baseR: buttonRadius + 20 * dpr, warp: 50 * dpr, seed: 0, passes: [
+          { expand: 16 * dpr, alpha: 0.08, color: "124, 58, 237" },
+          { expand: 10 * dpr, alpha: 0.12, color: "124, 58, 237" },
+          { expand: 4 * dpr,  alpha: 0.18, color: "139, 92, 246" },
+          { expand: 0,        alpha: 0.25, color: "139, 92, 246" },
+        ]},
+        { baseR: buttonRadius + 8 * dpr, warp: 40 * dpr, seed: 2.5, passes: [
+          { expand: 10 * dpr, alpha: 0.10, color: "139, 92, 246" },
+          { expand: 5 * dpr,  alpha: 0.20, color: "139, 92, 246" },
+          { expand: 0,        alpha: 0.40, color: "167, 139, 250" },
+        ]},
+        { baseR: buttonRadius + 3 * dpr, warp: 30 * dpr, seed: 5.0, passes: [
+          { expand: 4 * dpr, alpha: 0.25, color: "167, 139, 250" },
+          { expand: 0,       alpha: 0.65, color: "196, 181, 253" },
+        ]},
       ];
 
       for (const layer of layers) {
-        ctx.save();
-        ctx.filter = `blur(${layer.blur}px)`;
-
-        const r = baseRadius + layer.radiusOffset;
-
-        // Outer warped blob (clockwise)
-        ctx.beginPath();
-        for (let i = 0; i <= points; i++) {
-          const angle = (i / points) * Math.PI * 2;
-          const warp = blobNoise(angle, t, layer.seed) * layer.warp;
-          const px = cx + Math.cos(angle) * (r + warp);
-          const py = cy + Math.sin(angle) * (r + warp);
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
+        for (const pass of layer.passes) {
+          ctx.save();
+          drawBlob(ctx, cx, cy, layer.baseR + pass.expand, layer.warp, t, layer.seed, points);
+          ctx.fillStyle = `rgba(${pass.color}, ${pass.alpha})`;
+          ctx.fill();
+          ctx.restore();
         }
-        ctx.closePath();
-
-        // Inner cutout (counter-clockwise for evenodd)
-        ctx.moveTo(cx + baseRadius - 2 * dpr, cy);
-        for (let i = points; i >= 0; i--) {
-          const angle = (i / points) * Math.PI * 2;
-          const innerR = baseRadius - 2 * dpr;
-          const px = cx + Math.cos(angle) * innerR;
-          const py = cy + Math.sin(angle) * innerR;
-          ctx.lineTo(px, py);
-        }
-        ctx.closePath();
-
-        const [cr, cg, cb] = layer.color;
-        ctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${layer.alpha})`;
-        ctx.fill("evenodd");
-        ctx.restore();
       }
+
+      // Punch out the center so the button face shows through
+      ctx.save();
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.beginPath();
+      ctx.arc(cx, cy, buttonRadius - 1 * dpr, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(0, 0, 0, 1)";
+      ctx.fill();
+      ctx.restore();
 
       frameRef.current = requestAnimationFrame(animate);
     };
