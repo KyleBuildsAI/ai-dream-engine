@@ -8,7 +8,7 @@ interface DreamButtonProps {
 }
 
 export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
-  const borderRef = useRef<HTMLSpanElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     let frame = 0;
@@ -16,8 +16,8 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
 
     const animate = () => {
       angle += 0.8;
-      if (borderRef.current) {
-        borderRef.current.style.setProperty("--border-angle", `${angle}deg`);
+      if (buttonRef.current) {
+        buttonRef.current.style.setProperty("--border-angle", `${angle}deg`);
       }
       frame = requestAnimationFrame(animate);
     };
@@ -28,6 +28,7 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
 
   return (
     <button
+      ref={buttonRef}
       onClick={onClick}
       disabled={disabled}
       className="group relative inline-flex items-center justify-center"
@@ -36,28 +37,39 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
       {/* Outer glow ring */}
       <span className="absolute inset-0 rounded-full bg-accent/20 blur-xl scale-110 group-hover:bg-accent/30 transition-all duration-700 group-disabled:opacity-0" />
 
-      {/* Animated living border */}
+      {/* Animated living border — inner ring */}
       <span
-        ref={borderRef}
-        className="absolute inset-[-3px] rounded-full group-disabled:opacity-0"
+        className="absolute inset-[-6px] rounded-full group-disabled:opacity-0"
         style={{
           background: "conic-gradient(from var(--border-angle, 0deg), transparent 0%, #C4B5FD 10%, #8B5CF6 20%, transparent 40%, transparent 60%, #7C3AED 75%, #C4B5FD 85%, transparent 100%)",
-          mask: "radial-gradient(farthest-side, transparent calc(100% - 3px), #fff calc(100% - 2.5px))",
-          WebkitMask: "radial-gradient(farthest-side, transparent calc(100% - 3px), #fff calc(100% - 2.5px))",
-          opacity: 0.6,
-          filter: "blur(0.5px)",
+          mask: "radial-gradient(farthest-side, transparent calc(100% - 6px), #fff calc(100% - 5px))",
+          WebkitMask: "radial-gradient(farthest-side, transparent calc(100% - 6px), #fff calc(100% - 5px))",
+          opacity: 0.7,
+          filter: "blur(1px)",
         }}
       />
 
-      {/* Second border layer for depth */}
+      {/* Middle glow layer */}
       <span
-        className="absolute inset-[-5px] rounded-full group-disabled:opacity-0"
+        className="absolute inset-[-14px] rounded-full group-disabled:opacity-0"
         style={{
-          background: "conic-gradient(from var(--border-angle, 0deg), transparent 0%, #8B5CF6 15%, transparent 35%, transparent 55%, #C4B5FD 70%, transparent 90%)",
-          mask: "radial-gradient(farthest-side, transparent calc(100% - 5px), #fff calc(100% - 4px), #fff calc(100% - 3px), transparent calc(100% - 2.5px))",
-          WebkitMask: "radial-gradient(farthest-side, transparent calc(100% - 5px), #fff calc(100% - 4px), #fff calc(100% - 3px), transparent calc(100% - 2.5px))",
-          opacity: 0.25,
-          filter: "blur(2px)",
+          background: "conic-gradient(from var(--border-angle, 0deg), transparent 0%, #8B5CF6 12%, #7C3AED 22%, transparent 38%, transparent 55%, #C4B5FD 68%, #8B5CF6 80%, transparent 95%)",
+          mask: "radial-gradient(farthest-side, transparent calc(100% - 10px), #fff calc(100% - 7px), #fff calc(100% - 4px), transparent calc(100% - 1px))",
+          WebkitMask: "radial-gradient(farthest-side, transparent calc(100% - 10px), #fff calc(100% - 7px), #fff calc(100% - 4px), transparent calc(100% - 1px))",
+          opacity: 0.35,
+          filter: "blur(3px)",
+        }}
+      />
+
+      {/* Outer aurora layer */}
+      <span
+        className="absolute inset-[-22px] rounded-full group-disabled:opacity-0"
+        style={{
+          background: "conic-gradient(from var(--border-angle, 0deg), transparent 0%, #8B5CF6 15%, transparent 35%, transparent 50%, #C4B5FD 65%, #7C3AED 78%, transparent 95%)",
+          mask: "radial-gradient(farthest-side, transparent calc(100% - 14px), #fff calc(100% - 10px), #fff calc(100% - 5px), transparent calc(100% - 1px))",
+          WebkitMask: "radial-gradient(farthest-side, transparent calc(100% - 14px), #fff calc(100% - 10px), #fff calc(100% - 5px), transparent calc(100% - 1px))",
+          opacity: 0.18,
+          filter: "blur(6px)",
         }}
       />
 
