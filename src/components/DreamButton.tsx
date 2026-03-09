@@ -33,17 +33,6 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
       const t = time * 0.001;
       ctx.clearRect(0, 0, size * dpr, size * dpr);
 
-      // Slow pulsing glow halo
-      const pulse = 0.35 + Math.sin(t * 0.4) * 0.1;
-      const glowR = buttonRadius + 40 * dpr;
-      const gradient = ctx.createRadialGradient(cx, cy, buttonRadius, cx, cy, glowR);
-      gradient.addColorStop(0, `rgba(124, 58, 237, ${pulse})`);
-      gradient.addColorStop(1, "rgba(124, 58, 237, 0)");
-      ctx.fillStyle = gradient;
-      ctx.beginPath();
-      ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
-      ctx.fill();
-
       // One unified blob — base warp + slow orbiting wave layered together
       const spin = t * 0.12;
       ctx.beginPath();
