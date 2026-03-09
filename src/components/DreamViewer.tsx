@@ -18,23 +18,13 @@ function formatDreamTime(timestamp: string): string {
     .toLowerCase();
 }
 
-function formatDuration(ms: number): string {
-  const min = Math.floor(ms / 60000);
-  const sec = Math.floor((ms % 60000) / 1000);
-  return `${min}m ${sec}s`;
-}
-
 export default function DreamViewer({ dream, onDreamAgain }: DreamViewerProps) {
   const [seedsOpen, setSeedsOpen] = useState(false);
-  const [activeLayer, setActiveLayer] = useState<number | null>(null);
-
-  const displayLayers =
-    activeLayer !== null ? [dream.layers[activeLayer]] : dream.layers;
+  const paragraphs = dream.narrative.split("\n\n").filter(Boolean);
 
   return (
     <article className="max-w-[680px] mx-auto animate-fade-up opacity-0">
-      {/* Header */}
-      <header className="mb-12 md:mb-16">
+      <header className="mb-12">
         <div className="flex items-baseline justify-between gap-4 mb-4">
           <h2 className="font-heading text-2xl-fluid font-700 text-text-bright tracking-tight">
             {dream.title}
@@ -43,79 +33,23 @@ export default function DreamViewer({ dream, onDreamAgain }: DreamViewerProps) {
             {formatDreamTime(dream.timestamp)}
           </span>
         </div>
-
-        <div className="flex items-center gap-3 flex-wrap">
-          <span className="inline-block px-2.5 py-1 rounded-md text-xs font-body font-medium bg-accent/10 text-accent-soft border border-accent/15">
-            {dream.mood}
-          </span>
-          <span className="label-caps">
-            {dream.layerCount} layers
-          </span>
-          <span className="w-px h-3 bg-subtle" />
-          <span className="label-caps tabular-nums">
-            {formatDuration(dream.durationMs)}
-          </span>
-        </div>
+        <span className="inline-block px-2.5 py-1 rounded-md text-xs font-body font-medium bg-accent/10 text-accent-soft border border-accent/15">
+          {dream.mood}
+        </span>
       </header>
 
-      {/* Layer navigation */}
-      {dream.layers.length > 1 && (
-        <nav className="mb-10 flex items-center gap-2 flex-wrap">
-          <button
-            onClick={() => setActiveLayer(null)}
-            className={`px-3 py-1.5 rounded-md text-xs font-body font-medium transition-all duration-200 ${
-              activeLayer === null
-                ? "bg-elevated text-text-primary border border-subtle"
-                : "text-muted hover:text-text-primary"
-            }`}
-          >
-            full dream
-          </button>
-          {dream.layers.map((_, i) => (
-            <button
-              key={i}
-              onClick={() => setActiveLayer(i)}
-              className={`px-3 py-1.5 rounded-md text-xs font-body font-medium transition-all duration-200 ${
-                activeLayer === i
-                  ? "bg-elevated text-text-primary border border-subtle"
-                  : "text-muted hover:text-text-primary"
-              }`}
-            >
-              layer {i + 1}
-            </button>
-          ))}
-        </nav>
-      )}
-
-      {/* Dream narrative */}
       <div className="dream-narrative mb-12">
-        {displayLayers.map((layer, i) => {
-          const paragraphs = layer.split("\n\n").filter(Boolean);
-          return (
-            <div key={activeLayer !== null ? activeLayer : i} className="mb-10 last:mb-0">
-              {activeLayer === null && dream.layers.length > 1 && (
-                <div className="flex items-center gap-3 mb-6">
-                  <span className="label-caps text-accent-soft/60">
-                    {i === dream.layers.length - 1 ? "final descent" : `layer ${i + 1}`}
-                  </span>
-                  <span className="flex-1 h-px bg-subtle/50" />
-                </div>
-              )}
-              {paragraphs.map((p, j) => (
-                <p
-                  key={j}
-                  className="opacity-0 animate-fade-up"
-                  style={{ animationDelay: `${j * 0.15 + 0.2}s` }}
-                >
-                  {p}
-                </p>
-              ))}
-            </div>
-          );
-        })}
+        {paragraphs.map((p, i) => (
+          <p
+            key={i}
+            className="opacity-0 animate-fade-up"
+            style={{ animationDelay: `${i * 0.15 + 0.2}s` }}
+          >
+            {p}
+          </p>
+        ))}
       </div>
 
-      {/* Seeds */}
       <div className="mb-12">
         <button
           onClick={() => setSeedsOpen(!seedsOpen)}
@@ -148,7 +82,6 @@ export default function DreamViewer({ dream, onDreamAgain }: DreamViewerProps) {
         )}
       </div>
 
-      {/* Actions */}
       <div className="flex justify-center">
         <button
           onClick={onDreamAgain}
