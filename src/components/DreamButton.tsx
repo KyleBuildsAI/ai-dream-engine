@@ -7,16 +7,6 @@ interface DreamButtonProps {
   disabled: boolean;
 }
 
-interface Particle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  life: number;
-  maxLife: number;
-  size: number;
-}
-
 function blobNoise(angle: number, t: number): number {
   return (
     Math.sin(angle * 2 + t * 0.7) * 0.45 +
@@ -28,7 +18,6 @@ function blobNoise(angle: number, t: number): number {
 export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<number>(0);
-  const particlesRef = useRef<Particle[]>([]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -46,32 +35,23 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
     const cx = (size * dpr) / 2;
     const cy = (size * dpr) / 2;
     const buttonRadius = 80 * dpr;
-    const points = 120;
-    const particles = particlesRef.current;
+    const blobPoints = 120;
 
-    const spawnParticle = (t: number) => {
-      const angle = Math.random() * Math.PI * 2;
-      const warp = blobNoise(angle, t) * 18 * dpr;
-      const r = buttonRadius + 6 * dpr + warp;
-      const speed = (0.3 + Math.random() * 0.5) * dpr;
-      particles.push({
-        x: cx + Math.cos(angle) * r,
-        y: cy + Math.sin(angle) * r,
-        vx: Math.cos(angle) * speed + (Math.random() - 0.5) * 0.3 * dpr,
-        vy: Math.sin(angle) * speed + (Math.random() - 0.5) * 0.3 * dpr,
-        life: 1,
-        maxLife: 60 + Math.random() * 60,
-        size: (1 + Math.random() * 2) * dpr,
-      });
-    };
+    // Orbiting wave arcs — each is a thick wavy ribbon circling the button
+    const arcs = [
+      { speed: 0.15, radius: buttonRadius + 22 * dpr, width: 8 * dpr, span: 1.2, waveAmp: 6 * dpr, waveFreq: 5, offset: 0 },
+      { speed: -0.12, radius: buttonRadius + 30 * dpr, width: 6 * dpr, span: 1.0, waveAmp: 5 * dpr, waveFreq: 4, offset: 2.1 },
+      { speed: 0.09, radius: buttonRadius + 38 * dpr, width: 5 * dpr, span: 0.8, waveAmp: 4 * dpr, waveFreq: 6, offset: 4.2 },
+      { speed: -0.07, radius: buttonRadius + 26 * dpr, width: 7 * dpr, span: 1.4, waveAmp: 7 * dpr, waveFreq: 3, offset: 1.0 },
+    ];
 
     const animate = (time: number) => {
       const t = time * 0.001;
       ctx.clearRect(0, 0, size * dpr, size * dpr);
 
-      // Pulsing glow halo behind everything
-      const pulse = 0.4 + Math.sin(t * 0.8) * 0.15;
-      const glowR = buttonRadius + 40 * dpr;
+      // Slow pulsing glow halo
+      const pulse = 0.35 + Math.sin(t * 0.4) * 0.1;
+      const glowR = buttonRadius + 45 * dpr;
       const gradient = ctx.createRadialGradient(cx, cy, buttonRadius, cx, cy, glowR);
       gradient.addColorStop(0, `rgba(124, 58, 237, ${pulse})`);
       gradient.addColorStop(1, "rgba(124, 58, 237, 0)");
@@ -80,10 +60,47 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
       ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Solid warping blob
+      // Orbiting wave arcs
+      for (const arc of arcs) {
+        const arcAngle = arc.offset + t * arc.speed;
+        const steps = 60;
+
+        // Build outer edge
+        const outerPoints: { x: number; y: number }[] = [];
+        const innerPoints: { x: number; y: number }[] = [];
+
+        for (let i = 0; i <= steps; i++) {
+          const frac = i / steps;
+          const a = arcAngle + frac * arc.span;
+          const wave = Math.sin(a * arc.waveFreq + t * 0.6) * arc.waveAmp;
+          // Taper at edges
+          const taper = Math.sin(frac * Math.PI);
+          const outerR = arc.radius + wave * taper + arc.width * 0.5 * taper;
+          const innerR = arc.radius + wave * taper - arc.width * 0.5 * taper;
+
+          outerPoints.push({ x: cx + Math.cos(a) * outerR, y: cy + Math.sin(a) * outerR });
+          innerPoints.push({ x: cx + Math.cos(a) * innerR, y: cy + Math.sin(a) * innerR });
+        }
+
+        ctx.beginPath();
+        for (let i = 0; i < outerPoints.length; i++) {
+          const p = outerPoints[i];
+          if (i === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        }
+        for (let i = innerPoints.length - 1; i >= 0; i--) {
+          const p = innerPoints[i];
+          ctx.lineTo(p.x, p.y);
+        }
+        ctx.closePath();
+        ctx.fillStyle = "#7C3AED";
+        ctx.fill();
+      }
+
+      // Solid warping blob (on top of arcs)
       ctx.beginPath();
-      for (let i = 0; i <= points; i++) {
-        const angle = (i / points) * Math.PI * 2;
+      for (let i = 0; i <= blobPoints; i++) {
+        const angle = (i / blobPoints) * Math.PI * 2;
         const warp = blobNoise(angle, t) * 18 * dpr;
         const r = buttonRadius + 6 * dpr + warp;
         const px = cx + Math.cos(angle) * r;
@@ -95,38 +112,11 @@ export default function DreamButton({ onClick, disabled }: DreamButtonProps) {
       ctx.fillStyle = "#7C3AED";
       ctx.fill();
 
-      // Spawn particles from blob edge
-      if (particles.length < 40) {
-        spawnParticle(t);
-      }
-
-      // Update and draw particles
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vy -= 0.01 * dpr;
-        p.life -= 1 / p.maxLife;
-
-        if (p.life <= 0) {
-          particles.splice(i, 1);
-          continue;
-        }
-
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
-        ctx.fillStyle = "#7C3AED";
-        ctx.fill();
-      }
-
       frameRef.current = requestAnimationFrame(animate);
     };
 
     frameRef.current = requestAnimationFrame(animate);
-    return () => {
-      cancelAnimationFrame(frameRef.current);
-      particlesRef.current = [];
-    };
+    return () => cancelAnimationFrame(frameRef.current);
   }, []);
 
   return (
